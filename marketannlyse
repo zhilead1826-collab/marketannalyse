@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高度可配置股市策略分析器</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 设置 Inter 字体 */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117; /* 黑暗模式背景 */
+            color: #e6e6e6;
+        }
+        /* 隐藏数字输入框的箭头 */
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        /* 交易日志和汇总表格样式 */
+        .log-table th, .log-table td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid #282c34;
+        }
+        .log-table th {
+            background-color: #161b22;
+            color: #a0aec0;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+    <div class="max-w-6xl mx-auto">
+        <h1 class="text-4xl font-bold mb-8 text-center text-indigo-400">随机股市模型与多次策略分析</h1>
+        
+        <!-- 主卡片容器 -->
+        <div class="bg-[#161b22] p-6 sm:p-8 rounded-2xl shadow-2xl border border-[#282c34]">
+            
+            <!-- 策略输入区 -->
+            <div class="grid grid-cols-2 md:grid-cols-6 gap-6 mb-8 items-end">
+                
+                <!-- 初始资金 -->
+                <div class="col-span-1">
+                    <label for="initial-cash" class="block text-sm font-medium mb-1 text-gray-300">初始资金 ($)</label>
+                    <input type="number" id="initial-cash" value="100" min="1" class="w-full p-3 bg-[#0d1117] border border-[#282c34] rounded-lg text-lg focus:ring-indigo-500 focus:border-indigo-500 transition duration-150" required>
+                </div>
+
+                <!-- 止盈率 -->
+                <div class="col-span-1">
+                    <label for="tp-rate" class="block text-sm font-medium mb-1 text-gray-300">止盈率 (%)</label>
+                    <input type="number" id="tp-rate" value="10" min="0.1" step="0.1" class="w-full p-3 bg-[#0d1117] border border-[#282c34] rounded-lg text-lg focus:ring-green-500 focus:border-green-500 transition duration-150" required>
+                </div>
+
+                <!-- 止损率 -->
+                <div class="col-span-1">
+                    <label for="sl-rate" class="block text-sm font-medium mb-1 text-gray-300">止损率 (%)</label>
+                    <input type="number" id="sl-rate" value="5" min="0.1" step="0.1" class="w-full p-3 bg-[#0d1117] border border-[#282c34] rounded-lg text-lg focus:ring-red-500 focus:border-red-500 transition duration-150" required>
+                </div>
+                
+                <!-- 模拟天数 -->
+                <div class="col-span-1">
+                    <label for="num-days" class="block text-sm font-medium mb-1 text-gray-300">模拟天数</label>
+                    <input type="number" id="num-days" value="252" min="30" step="10" class="w-full p-3 bg-[#0d1117] border border-[#282c34] rounded-lg text-lg focus:ring-yellow-500 focus:border-yellow-500 transition duration-150" required>
+                </div>
+
+                 <!-- 运行次数 -->
+                 <div class="col-span-1">
+                    <label for="num-runs" class="block text-sm font-medium mb-1 text-gray-300">运行次数</label>
+                    <input type="number" id="num-runs" value="10" min="1" max="100" class="w-full p-3 bg-[#0d1117] border border-[#282c34] rounded-lg text-lg focus:ring-yellow-500 focus:border-yellow-500 transition duration-150" required>
+                </div>
+
+                <!-- 运行按钮 -->
+                <div class="col-span-2 md:col-span-1">
+                    <button id="run-simulation" class="w-full p-3 text-lg font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg shadow-md transition duration-200 transform hover:scale-[1.01] focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-[#161b22]">
+                        📈 运行模拟 (252 天)
+                    </button>
+                </div>
+            </div>
+
+            <!-- 结果展示区 -->
+            <div id="results-area" class="mt-8 pt-6 border-t border-[#282c34] hidden">
+                <h2 class="text-3xl font-semibold mb-6 text-indigo-400">多次运行结果汇总</h2>
+
+                <!-- 核心数据卡片 (平均值) -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                    
+                    <div class="p-5 bg-[#1f242d] rounded-xl shadow-lg border border-[#3e4451]">
+                        <p class="text-sm font-medium text-gray-400">初始资金</p>
+                        <p id="summary-initial-cash" class="text-2xl font-bold mt-1 text-white">$100.00</p>
+                    </div>
+
+                    <div class="p-5 bg-[#1f242d] rounded-xl shadow-lg border border-[#3e4451]">
+                        <p class="text-sm font-medium text-gray-400">平均最终资产</p>
+                        <p id="summary-avg-value" class="text-2xl font-bold mt-1 text-white">$---</p>
+                    </div>
+
+                    <div class="p-5 bg-[#1f242d] rounded-xl shadow-lg border border-[#3e4451]">
+                        <p class="text-sm font-medium text-gray-400">平均总回报率</p>
+                        <p id="summary-avg-return" class="text-2xl font-bold mt-1 text-white">--%</p>
+                    </div>
+                </div>
+
+                <!-- 汇总表格 -->
+                <h3 class="text-xl font-semibold mb-4 text-gray-300">每次运行详情</h3>
+                <div class="overflow-x-auto rounded-xl shadow-xl border border-[#282c34] mb-8 max-h-[400px]">
+                    <table class="min-w-full divide-y divide-[#282c34] log-table">
+                        <thead>
+                            <tr>
+                                <th class="py-3 bg-[#161b22] text-xs uppercase tracking-wider text-gray-400 rounded-tl-xl">运行编号</th>
+                                <th class="py-3 bg-[#161b22] text-xs uppercase tracking-wider text-gray-400">最终资产 ($)</th>
+                                <th class="py-3 bg-[#161b22] text-xs uppercase tracking-wider text-gray-400 rounded-tr-xl">总回报率 (%)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="multi-run-summary" class="divide-y divide-[#282c34] bg-[#0d1117]">
+                            <!-- 多次运行汇总将在此处插入 -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- 单次运行交易日志 (最后一次) -->
+                <h3 class="text-xl font-semibold mb-4 text-gray-300">最后一次运行的详细交易日志</h3>
+                <div class="overflow-x-auto rounded-xl shadow-xl border border-[#282c34] h-[300px]">
+                    <table class="min-w-full divide-y divide-[#282c34] log-table">
+                        <thead>
+                            <tr>
+                                <th class="py-3 bg-[#161b22] text-xs uppercase tracking-wider text-gray-400 rounded-tl-xl">天数</th>
+                                <th class="py-3 bg-[#161b22] text-xs uppercase tracking-wider text-gray-400">股价 ($)</th>
+                                <th class="py-3 bg-[#161b22] text-xs uppercase tracking-wider text-gray-400">操作</th>
+                                <th class="py-3 bg-[#161b22] text-xs uppercase tracking-wider text-gray-400">现金 ($)</th>
+                                <th class="py-3 bg-[#161b22] text-xs uppercase tracking-wider text-gray-400">持股数</th>
+                                <th class="py-3 bg-[#161b22] text-xs uppercase tracking-wider text-gray-400 rounded-tr-xl">总资产 ($)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transaction-log" class="divide-y divide-[#282c34] bg-[#0d1117]">
+                            <!-- 最后一次的交易记录将在此处插入 -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <div id="error-message" class="mt-4 p-4 bg-red-800/20 text-red-400 border border-red-700 rounded-lg hidden"></div>
+            </div>
+            
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const runButton = document.getElementById('run-simulation');
+            const initialCashInput = document.getElementById('initial-cash');
+            const tpRateInput = document.getElementById('tp-rate');
+            const slRateInput = document.getElementById('sl-rate');
+            const numRunsInput = document.getElementById('num-runs');
+            const numDaysInput = document.getElementById('num-days'); // 新增天数输入
+            const resultsArea = document.getElementById('results-area');
+            const summaryBody = document.getElementById('multi-run-summary');
+            const logBody = document.getElementById('transaction-log');
+            const errorMessage = document.getElementById('error-message');
+
+            // --- 辅助函数：生成正态分布随机数 (Box-Muller method) ---
+            let savedNormals = null;
+            function normalRandom() {
+                if (savedNormals !== null) {
+                    const result = savedNormals;
+                    savedNormals = null;
+                    return result;
+                }
+                let u = 0, v = 0;
+                while (u === 0) u = Math.random();
+                while (v === 0) v = Math.random();
+                let z0 = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+                let z1 = Math.sqrt(-2.0 * Math.log(u)) * Math.sin(2.0 * Math.PI * v);
+                savedNormals = z1;
+                return z0;
+            }
+
+            // --- 核心模拟函数 (单次运行) ---
+            function stockSimulator(
+                initial_cash,
+                num_days, // 使用传入的模拟天数
+                mean_return = 0.0001,
+                volatility = 0.015,
+                tp_rate,
+                sl_rate
+            ) {
+                // 1. 生成随机价格数据
+                const price_series = [];
+                let current_price = 10.0; 
+
+                for (let i = 0; i < num_days; i++) {
+                    const random_shock = normalRandom();
+                    const daily_return = mean_return + volatility * random_shock;
+                    current_price = current_price * Math.exp(daily_return);
+                    price_series.push(current_price);
+                }
+
+                // 2. 初始化交易数据
+                let cash = initial_cash;
+                let shares = 0.0;
+                let buy_price = 0.0; 
+                const transaction_log = [];
+
+                // 每日止盈止损条件
+                const TP_THRESHOLD = 1 + tp_rate;
+                const SL_THRESHOLD = 1 - sl_rate;
+                
+                // 3. 运行模拟
+                for (let day = 0; day < num_days; day++) {
+                    const current_price = price_series[day];
+                    let action = "Hold (空仓)";
+                    
+                    if (shares > 0) {
+                        // 检查卖出条件 (止盈/止损)
+                        const current_ratio = current_price / buy_price;
+                        
+                        if (current_ratio >= TP_THRESHOLD) {
+                            // 止盈 (Take Profit)
+                            const sell_amount = shares * current_price;
+                            cash += sell_amount;
+                            shares = 0.0;
+                            action = `Sell (TP @ ${(tp_rate * 100).toFixed(1)}%)`;
+                            
+                        } else if (current_ratio <= SL_THRESHOLD) {
+                            // 止损 (Stop Loss)
+                            const sell_amount = shares * current_price;
+                            cash += sell_amount;
+                            shares = 0.0;
+                            action = `Sell (SL @ ${(sl_rate * 100).toFixed(1)}%)`;
+                        } else {
+                             action = "Hold (持仓)";
+                        }
+                        
+                    } else {
+                        // 检查买入条件：每5天尝试全仓买入
+                        if (cash > 0 && day % 5 === 0) { 
+                            const shares_bought = cash / current_price;
+                            cash = 0.0; 
+                            buy_price = current_price; 
+                            shares += shares_bought;
+                            action = "Buy (全仓)";
+                        }
+                    }
+
+                    // 记录每日状态
+                    const current_value = cash + shares * current_price;
+                    transaction_log.push({
+                        Day: day + 1,
+                        Price: current_price,
+                        Cash: cash,
+                        Shares: shares,
+                        Buy_Price_Base: shares > 0 ? buy_price : null,
+                        Action: action,
+                        Total_Value: current_value
+                    });
+                }
+
+                // 返回详细日志和最终结果
+                const finalValue = transaction_log[transaction_log.length - 1].Total_Value;
+                const totalReturn = (finalValue - initial_cash) / initial_cash;
+
+                return {
+                    log: transaction_log,
+                    finalValue: finalValue,
+                    totalReturn: totalReturn
+                };
+            }
+            
+            // --- 多次运行的逻辑函数 ---
+            function runMultipleSimulations(initialCash, tpRate, slRate, numRuns, numDays) {
+                const summaryResults = [];
+                for (let i = 0; i < numRuns; i++) {
+                    // 传入 numDays
+                    const result = stockSimulator(initialCash, numDays, 0.0001, 0.015, tpRate, slRate);
+                    summaryResults.push({
+                        runId: i + 1,
+                        finalValue: result.finalValue,
+                        totalReturn: result.totalReturn,
+                        log: result.log 
+                    });
+                }
+                return summaryResults;
+            }
+
+            // --- 结果渲染函数 ---
+            function renderResults(summaryLog, initial_cash) {
+                
+                // 1. 渲染多次运行汇总
+                summaryBody.innerHTML = ''; 
+                let totalFinalValue = 0;
+                let totalReturn = 0;
+                
+                summaryLog.forEach(result => {
+                    totalFinalValue += result.finalValue;
+                    totalReturn += result.totalReturn;
+
+                    const row = summaryBody.insertRow();
+                    const returnPct = (result.totalReturn * 100).toFixed(2);
+                    let returnClass = returnPct >= 0 ? 'text-green-400' : 'text-red-400';
+
+                    row.innerHTML = `
+                        <td class="py-2 whitespace-nowrap">${result.runId}</td>
+                        <td class="py-2 whitespace-nowrap">$${result.finalValue.toFixed(2)}</td>
+                        <td class="py-2 whitespace-nowrap ${returnClass}">${returnPct}%</td>
+                    `;
+                });
+                
+                // 2. 渲染平均值
+                const avgFinalValue = totalFinalValue / summaryLog.length;
+                const avgReturn = totalReturn / summaryLog.length;
+
+                document.getElementById('summary-initial-cash').textContent = `$${initial_cash.toFixed(2)}`;
+                document.getElementById('summary-avg-value').textContent = `$${avgFinalValue.toFixed(2)}`;
+                
+                const avgReturnText = `${(avgReturn * 100).toFixed(2)}%`;
+                const avgReturnElement = document.getElementById('summary-avg-return');
+                avgReturnElement.textContent = avgReturnText;
+                
+                // 根据平均回报率设置颜色
+                avgReturnElement.classList.remove('text-red-400', 'text-green-400', 'text-white');
+                if (avgReturn > 0) {
+                    avgReturnElement.classList.add('text-green-400');
+                } else if (avgReturn < 0) {
+                    avgReturnElement.classList.add('text-red-400');
+                } else {
+                    avgReturnElement.classList.add('text-white');
+                }
+
+                // 3. 渲染最后一次运行的详细日志
+                const lastRunLog = summaryLog[summaryLog.length - 1].log;
+                logBody.innerHTML = '';
+                
+                lastRunLog.forEach(record => {
+                    const row = logBody.insertRow();
+                    
+                    let actionClass = 'text-gray-400';
+                    if (record.Action.includes('Buy')) {
+                        actionClass = 'text-indigo-400 font-medium';
+                    } else if (record.Action.includes('TP')) {
+                        actionClass = 'text-green-400 font-medium';
+                    } else if (record.Action.includes('SL')) {
+                        actionClass = 'text-red-400 font-medium';
+                    }
+
+                    row.innerHTML = `
+                        <td class="py-2 whitespace-nowrap">${record.Day}</td>
+                        <td class="py-2 whitespace-nowrap">${record.Price.toFixed(2)}</td>
+                        <td class="py-2 whitespace-nowrap ${actionClass}">${record.Action}</td>
+                        <td class="py-2 whitespace-nowrap">$${record.Cash.toFixed(2)}</td>
+                        <td class="py-2 whitespace-nowrap">${record.Shares.toFixed(4)}</td>
+                        <td class="py-2 whitespace-nowrap font-semibold">$${record.Total_Value.toFixed(2)}</td>
+                    `;
+                });
+
+                resultsArea.classList.remove('hidden');
+            }
+
+            // --- 事件监听器 ---
+            runButton.addEventListener('click', () => {
+                errorMessage.classList.add('hidden');
+                
+                const initialCash = parseFloat(initialCashInput.value);
+                const tpRate = parseFloat(tpRateInput.value) / 100;
+                const slRate = parseFloat(slRateInput.value) / 100;
+                const numRuns = parseInt(numRunsInput.value);
+                const numDays = parseInt(numDaysInput.value); // 获取模拟天数
+
+                if (isNaN(initialCash) || initialCash <= 0 || 
+                    isNaN(tpRate) || tpRate <= 0 || 
+                    isNaN(slRate) || slRate <= 0 ||
+                    isNaN(numRuns) || numRuns < 1 ||
+                    isNaN(numDays) || numDays < 1) {
+                    
+                    errorMessage.textContent = '输入值无效。请确保所有输入都是有效的正数。';
+                    errorMessage.classList.remove('hidden');
+                    return;
+                }
+
+                // 更新按钮文本
+                runButton.disabled = true;
+                runButton.textContent = `运行中... (${numRuns} 次 / ${numDays} 天) ⏳`;
+
+                // 使用 setTimeout 模拟异步操作
+                setTimeout(() => {
+                    try {
+                        // 传入 numDays
+                        const summaryLog = runMultipleSimulations(initialCash, tpRate, slRate, numRuns, numDays); 
+                        renderResults(summaryLog, initialCash);
+                    } catch (e) {
+                        console.error("模拟运行失败:", e);
+                        errorMessage.textContent = '模拟过程中发生错误，请检查输入。';
+                        errorMessage.classList.remove('hidden');
+                    } finally {
+                        // 重新启用按钮
+                        runButton.disabled = false;
+                        runButton.textContent = `📈 运行模拟 (${numDays} 天)`;
+                    }
+                }, 50); 
+            });
+            
+            // 监听天数输入变化，更新按钮文本
+            numDaysInput.addEventListener('input', () => {
+                const days = parseInt(numDaysInput.value);
+                if (!isNaN(days) && days >= 1) {
+                    runButton.textContent = `📈 运行模拟 (${days} 天)`;
+                } else {
+                     runButton.textContent = `📈 运行模拟`;
+                }
+            });
+
+            // 初始运行一次默认值
+            runButton.click();
+        });
+    </script>
+</body>
+</html>
